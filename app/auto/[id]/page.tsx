@@ -111,6 +111,35 @@ export default function AutoLapa() {
   const [showEmail, setShowEmail] = useState(false)
   const [showVin, setShowVin] = useState(false)
   const [showSocialDropdown, setShowSocialDropdown] = useState(false)
+
+  const socialHistoryEntry = useRef(false)
+
+  const openSocialDropdown = () => {
+    if (window.matchMedia('(max-width: 767px)').matches && !socialHistoryEntry.current) {
+      window.history.pushState({ ...window.history.state, temAutoContactMenu: true }, '', window.location.href)
+      socialHistoryEntry.current = true
+    }
+    setShowSocialDropdown(true)
+  }
+
+  const closeSocialDropdown = () => {
+    if (socialHistoryEntry.current) {
+      socialHistoryEntry.current = false
+      window.history.back()
+    }
+    setShowSocialDropdown(false)
+  }
+
+  useEffect(() => {
+    const handleSocialBack = () => {
+      if (!socialHistoryEntry.current) return
+      socialHistoryEntry.current = false
+      setShowSocialDropdown(false)
+    }
+    window.addEventListener('popstate', handleSocialBack)
+    return () => window.removeEventListener('popstate', handleSocialBack)
+  }, [])
+
   const [copied, setCopied] = useState(false)
   const [isFavorite, setIsFavorite] = useState(false)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
@@ -184,7 +213,7 @@ export default function AutoLapa() {
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowSocialDropdown(false)
+        closeSocialDropdown()
       }
     }
     if (showSocialDropdown) {
@@ -1092,7 +1121,7 @@ export default function AutoLapa() {
               <div style={{ position: 'relative' }} ref={dropdownRef}>
                 {showPhone ? (
                   <button 
-                    onClick={() => setShowSocialDropdown(!showSocialDropdown)}
+                    onClick={() => showSocialDropdown ? closeSocialDropdown() : openSocialDropdown()}
                     style={{ width: '100%', padding: '12px 16px', backgroundColor: '#16a34a', color: '#fff', borderRadius: '10px', border: 'none', fontWeight: 'bold', textAlign: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', fontSize: '14px', cursor: 'pointer' }}
                   >
                     📞 {car.phone}
@@ -1135,7 +1164,7 @@ export default function AutoLapa() {
                     </button>
 
                     <button
-                      onClick={() => setShowSocialDropdown(false)}
+                      onClick={closeSocialDropdown}
                       style={{ width: '100%', padding: '8px', backgroundColor: '#e5e7eb', border: 'none', borderRadius: '8px', fontWeight: 'bold', color: '#374151', cursor: 'pointer', fontSize: '13px' }}
                     >{t("Aizvērt")}
                     </button>
