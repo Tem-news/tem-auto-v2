@@ -9,8 +9,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 function database(request: NextRequest) {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: request.headers.get('authorization')?.startsWith('Bearer ')
-      ? { Authorization: request.headers.get('authorization')! } : {} },
+    global: { headers: {
+      // Preserve the actual visitor identity for the database statistics filter.
+      'user-agent': request.headers.get('user-agent') ?? '',
+      ...(request.headers.get('authorization')?.startsWith('Bearer ')
+        ? { Authorization: request.headers.get('authorization')! } : {}),
+    } },
   })
 }
 
