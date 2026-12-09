@@ -27,6 +27,19 @@ export default function DesktopAdCarousel({ children, onPageChange }: { children
     const timer = window.setTimeout(() => { setMotion(null); animating.current = false }, duration)
     return () => window.clearTimeout(timer)
   }, [motion])
+  useEffect(() => {
+    if (page !== 1 || informationOpen || !window.matchMedia('(min-width: 768px)').matches) return
+    const initialY = window.scrollY
+    const resetOnScroll = () => {
+      if (window.scrollY === initialY) return
+      setPage(0)
+      setMotion(null)
+      animating.current = false
+      gesture.current = null
+    }
+    window.addEventListener('scroll', resetOnScroll, { passive: true })
+    return () => window.removeEventListener('scroll', resetOnScroll)
+  }, [page, informationOpen])
   const paneStyle = (index: number) => ({
     transform: page === index ? 'translateX(0)' : 'translateX(100%)',
     visibility: (page === index || motion ? 'visible' : 'hidden') as 'visible' | 'hidden',
