@@ -3,6 +3,7 @@
 import AdvertisingSlot from './components/AdvertisingSlot'
 import DesktopMakeModels from './components/DesktopMakeModels'
 import MobileMakeModels from './components/MobileMakeModels'
+import MakeModelSearch from './components/MakeModelSearch'
 
 import { useI18n } from '../lib/i18n'
 import { COUNTRIES } from '../lib/countries'
@@ -137,6 +138,13 @@ function normalizeMake(makeStr: string): string {
     return OFFICIAL_MAKES[lower]
   }
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+}
+
+function matchesMakeOrModel(car: { make?: string; model?: string }, query: string): boolean {
+  const clean = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const words = clean(normalizeMake(query)).trim().split(/\s+/).filter(Boolean)
+  const text = clean(`${car.make || ''} ${car.model || ''}`)
+  return words.every(word => text.includes(word))
 }
 
 function formatNumberWithSpace(value: number | string): string {
@@ -328,6 +336,8 @@ export default function Sakumlapa() {
   const [loading, setLoading] = useState(true)
   const [searchMake, setSearchMake] = useState('')
   const [searchModel, setSearchModel] = useState('')
+  const [makeModelQuery, setMakeModelQuery] = useState('')
+  const [makeModelDraft, setMakeModelDraft] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [favoriteIds, setFavoriteIds] = useState<string[]>([])
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([])
@@ -472,6 +482,8 @@ export default function Sakumlapa() {
 
       setSearchMake(makeFromAddress)
       setSearchModel(addressParams.get('model') || '')
+      setMakeModelQuery(addressParams.get('q') || '')
+      setMakeModelDraft(addressParams.get('q') || '')
       setCurrentPage(Number.isInteger(pageFromAddress) && pageFromAddress > 0 ? pageFromAddress : 1)
 
       if (restoringGuard) {
@@ -870,13 +882,16 @@ export default function Sakumlapa() {
   }, [mobileFiltersOpen, activeDropdown])
 
   const hasActiveFilters = searchMake 
-    ? Boolean(searchModel || valsts || regions || minPrice || maxPrice || minYear || maxYear || dzinejs || minTilpums || maxTilpums || atrumkarba || virsbuve || krasa)
-    : Boolean(searchMake || searchModel || valsts || regions || minPrice || maxPrice || minYear || maxYear || dzinejs || minTilpums || maxTilpums || atrumkarba || virsbuve || krasa)
+    ? Boolean(makeModelQuery || searchModel || valsts || regions || minPrice || maxPrice || minYear || maxYear || dzinejs || minTilpums || maxTilpums || atrumkarba || virsbuve || krasa)
+    : Boolean(makeModelQuery || searchMake || searchModel || valsts || regions || minPrice || maxPrice || minYear || maxYear || dzinejs || minTilpums || maxTilpums || atrumkarba || virsbuve || krasa)
 
   const clearAllFilters = () => {
+    setMakeModelQuery('')
+    setMakeModelDraft('')
     setSearchModel('')
     const address = new URL(window.location.href)
     address.searchParams.delete('model')
+    address.searchParams.delete('q')
     window.history.replaceState(window.history.state, '', address.pathname + address.search)
     selectFilterCountry('')
     setRegions('')
@@ -1011,7 +1026,7 @@ export default function Sakumlapa() {
     const matchesVirsbuve = virsbuve ? matches(car.body_type || car.virsbuve || '', virsbuve) : true
     const matchesKrasa = krasa ? matches(car.color || car.krasa || '', krasa) : true
 
-    return matchesMake && matchesModel && matchesFavorite && matchesMinPrice && matchesMaxPrice && 
+    return matchesMakeOrModel(car, makeModelQuery) && matchesMake && matchesModel && matchesFavorite && matchesMinPrice && matchesMaxPrice && 
            matchesMinYear && matchesMaxYear && matchesMinTilpums && matchesMaxTilpums &&
            matchesValsts && matchesRegions && matchesDzinejs && matchesAtrumkarba && matchesVirsbuve && matchesKrasa
   })
@@ -1107,11 +1122,14 @@ export default function Sakumlapa() {
   }
 
   const setMakeAndHistory = (make: string, model = '', replaceCurrent = false) => {
+    setMakeModelQuery('')
+    setMakeModelDraft('')
     setSearchMake(make)
     setCurrentPage(1)
     const nextAddress = new URL(window.location.href)
     nextAddress.searchParams.delete('page')
     setSearchModel(model)
+    nextAddress.searchParams.delete('q')
     if (model) nextAddress.searchParams.set('model', model)
     else nextAddress.searchParams.delete('model')
     if (make) {
@@ -1127,6 +1145,33 @@ export default function Sakumlapa() {
     } else {
       window.history.pushState({}, '', nextAddress.pathname + nextAddress.search)
     }
+  }
+
+  const searchMakeOrModel = () => {
+    const query = makeModelDraft.trim()
+    setMakeModelDraft(query)
+    setMakeModelQuery(query)
+    setSearchMake('')
+    setSearchModel('')
+    setShowFavorites(false)
+    setCurrentPage(1)
+    setActiveDropdown(null)
+    const address = new URL(window.location.href)
+    address.searchParams.delete('make')
+    address.searchParams.delete('model')
+    address.searchParams.delete('page')
+    if (query) address.searchParams.set('q', query)
+    else address.searchParams.delete('q')
+    const state = { ...window.history.state }
+    delete state.temAutoCatalogueOverlay
+    delete state.temAutoMobileModels
+    if (window.history.state?.temAutoCatalogueOverlay === 'makes') {
+      window.history.replaceState(state, '', address.pathname + address.search)
+    } else {
+      window.history.pushState(state, '', address.pathname + address.search)
+    }
+    setMobileMakesOpen(false)
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'auto' }))
   }
 
   const handleMakeSelect = (make: string) => {
@@ -1362,6 +1407,7 @@ export default function Sakumlapa() {
                   )
                 })}
               </div>
+              <MakeModelSearch value={makeModelDraft} onChange={setMakeModelDraft} onSearch={searchMakeOrModel} />
             </div>
           )}
           <AdvertisingSlot slot="mobile_brands" data-mobile-sponsor="true" aria-label={t("Sponsora vieta")}><strong>{t("SPONSORS")}</strong><span>{t("Vieta sadarbības partnerim")}</span></AdvertisingSlot>
