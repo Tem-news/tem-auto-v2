@@ -2,6 +2,7 @@
 
 import AdvertisingSlot from './components/AdvertisingSlot'
 import DesktopMakeModels from './components/DesktopMakeModels'
+import MobileMakeModels from './components/MobileMakeModels'
 
 import { useI18n } from '../lib/i18n'
 import { COUNTRIES } from '../lib/countries'
@@ -332,6 +333,7 @@ export default function Sakumlapa() {
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>([])
   const [showFavorites, setShowFavorites] = useState(false)
   const [mobileMakesOpen, setMobileMakesOpen] = useState(false)
+  const [mobileModelMake, setMobileModelMake] = useState<string | null>(null)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [mobileFiltersClosing, setMobileFiltersClosing] = useState(false)
   const mobileFiltersTouchStart = useRef<{ x: number; y: number } | null>(null)
@@ -469,9 +471,7 @@ export default function Sakumlapa() {
       const mobileOverlay = historyState.temAutoCatalogueOverlay
 
       setSearchMake(makeFromAddress)
-      if (window.matchMedia('(min-width: 768px)').matches) {
-        setSearchModel(addressParams.get('model') || '')
-      }
+      setSearchModel(addressParams.get('model') || '')
       setCurrentPage(Number.isInteger(pageFromAddress) && pageFromAddress > 0 ? pageFromAddress : 1)
 
       if (restoringGuard) {
@@ -875,11 +875,9 @@ export default function Sakumlapa() {
 
   const clearAllFilters = () => {
     setSearchModel('')
-    if (window.matchMedia('(min-width: 768px)').matches) {
-      const address = new URL(window.location.href)
-      address.searchParams.delete('model')
-      window.history.replaceState(window.history.state, '', address.pathname + address.search)
-    }
+    const address = new URL(window.location.href)
+    address.searchParams.delete('model')
+    window.history.replaceState(window.history.state, '', address.pathname + address.search)
     selectFilterCountry('')
     setRegions('')
     setMinPrice('')
@@ -1108,25 +1106,34 @@ export default function Sakumlapa() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const setMakeAndHistory = (make: string, model = '') => {
+  const setMakeAndHistory = (make: string, model = '', replaceCurrent = false) => {
     setSearchMake(make)
     setCurrentPage(1)
     const nextAddress = new URL(window.location.href)
     nextAddress.searchParams.delete('page')
-    if (window.matchMedia('(min-width: 768px)').matches) {
-      setSearchModel(model)
-      if (model) nextAddress.searchParams.set('model', model)
-      else nextAddress.searchParams.delete('model')
-    }
+    setSearchModel(model)
+    if (model) nextAddress.searchParams.set('model', model)
+    else nextAddress.searchParams.delete('model')
     if (make) {
       nextAddress.searchParams.set('make', make)
     } else {
       nextAddress.searchParams.delete('make')
     }
-    window.history.pushState({}, '', nextAddress.pathname + nextAddress.search)
+    if (replaceCurrent) {
+      const state = { ...window.history.state }
+      delete state.temAutoCatalogueOverlay
+      delete state.temAutoMobileModels
+      window.history.replaceState(state, '', nextAddress.pathname + nextAddress.search)
+    } else {
+      window.history.pushState({}, '', nextAddress.pathname + nextAddress.search)
+    }
   }
 
   const handleMakeSelect = (make: string) => {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      setMobileModelMake(make)
+      return
+    }
     const nextMake = window.matchMedia('(min-width: 768px)').matches
       ? make
       : searchMake.toLowerCase() === make.toLowerCase() ? '' : make
@@ -1251,6 +1258,20 @@ export default function Sakumlapa() {
           }
         }
       `}</style>
+
+      {mobileModelMake !== null && (
+        <MobileMakeModels make={t(mobileModelMake)}
+          count={makeCounts.find(([make]) => make === mobileModelMake)?.[1] || 0}
+          models={modelsByMake.get(mobileModelMake.toLowerCase()) || []}
+          onClose={() => setMobileModelMake(null)}
+          onSelect={model => {
+            setMakeAndHistory(mobileModelMake, model, true)
+            setMobileModelMake(null)
+            setMobileMakesOpen(false)
+            setActiveDropdown(null)
+            window.requestAnimationFrame(() => window.scrollTo({ top: 0, left: 0, behavior: 'auto' }))
+          }} />
+      )}
 
       <div data-mobile-catalogue-actions="true" aria-label={t("Kataloga izvēlne")}>
         <button
