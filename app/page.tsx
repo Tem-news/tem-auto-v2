@@ -42,6 +42,8 @@ const OFFICIAL_MAKES: { [key: string]: string } = {
   'kia': 'Kia',
   'lexus': 'Lexus',
   'mazda': 'Mazda',
+  'mini': 'Mini Cooper',
+  'mini cooper': 'Mini Cooper',
   'mitsubishi': 'Mitsubishi',
   'nissan': 'Nissan',
   'opel': 'Opel',
