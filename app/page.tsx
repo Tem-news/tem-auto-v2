@@ -1147,8 +1147,8 @@ export default function Sakumlapa() {
     }
   }
 
-  const searchMakeOrModel = () => {
-    const query = makeModelDraft.trim()
+  const searchMakeOrModel = (selectedQuery?: string) => {
+    const query = (selectedQuery ?? makeModelDraft).trim()
     setMakeModelDraft(query)
     setMakeModelQuery(query)
     setSearchMake('')
@@ -1407,7 +1407,7 @@ export default function Sakumlapa() {
                   )
                 })}
               </div>
-              <MakeModelSearch value={makeModelDraft} onChange={setMakeModelDraft} onSearch={searchMakeOrModel} />
+              <MakeModelSearch value={makeModelDraft} listings={countryCars} onChange={setMakeModelDraft} onSearch={searchMakeOrModel} />
             </div>
           )}
           <AdvertisingSlot slot="mobile_brands" data-mobile-sponsor="true" aria-label={t("Sponsora vieta")}><strong>{t("SPONSORS")}</strong><span>{t("Vieta sadarbības partnerim")}</span></AdvertisingSlot>
