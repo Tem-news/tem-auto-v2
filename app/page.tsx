@@ -1,6 +1,7 @@
 'use client'
 
 import AdvertisingSlot from './components/AdvertisingSlot'
+import DesktopMakeModels from './components/DesktopMakeModels'
 
 import { useI18n } from '../lib/i18n'
 import { COUNTRIES } from '../lib/countries'
@@ -468,6 +469,9 @@ export default function Sakumlapa() {
       const mobileOverlay = historyState.temAutoCatalogueOverlay
 
       setSearchMake(makeFromAddress)
+      if (window.matchMedia('(min-width: 768px)').matches) {
+        setSearchModel(addressParams.get('model') || '')
+      }
       setCurrentPage(Number.isInteger(pageFromAddress) && pageFromAddress > 0 ? pageFromAddress : 1)
 
       if (restoringGuard) {
@@ -871,6 +875,11 @@ export default function Sakumlapa() {
 
   const clearAllFilters = () => {
     setSearchModel('')
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      const address = new URL(window.location.href)
+      address.searchParams.delete('model')
+      window.history.replaceState(window.history.state, '', address.pathname + address.search)
+    }
     selectFilterCountry('')
     setRegions('')
     setMinPrice('')
@@ -942,6 +951,24 @@ export default function Sakumlapa() {
     selectedCountryCode ? listingVisibleInCountry(car, selectedCountryCode) : matches(car.country || car.valsts || '', valsts)
   ), [cars, valsts, selectedCountryCode, matches])
 
+  const modelsByMake = useMemo(() => {
+    const groups = new Map<string, Map<string, { model: string; count: number }>>()
+    countryCars.forEach(car => {
+      const make = String(car.make || '').toLowerCase()
+      const model = String(car.model || '').trim()
+      if (!make || !model) return
+      if (!groups.has(make)) groups.set(make, new Map())
+      const models = groups.get(make)!
+      const key = model.toLowerCase()
+      const existing = models.get(key)
+      if (existing) existing.count += 1
+      else models.set(key, { model, count: 1 })
+    })
+    return new Map([...groups].map(([make, models]) => [
+      make, [...models.values()].sort((a, b) => a.model.localeCompare(b.model, undefined, { numeric: true })),
+    ]))
+  }, [countryCars])
+
   const makeCounts = useMemo(() => {
     const counts: { [key: string]: number } = {}
     countryCars.forEach(car => {
@@ -964,7 +991,7 @@ export default function Sakumlapa() {
       return favoriteIds.includes(String(car.id))
     }
     const matchesMake = searchMake ? (car.make || '').toLowerCase().includes(searchMake.toLowerCase()) : true
-    const matchesModel = searchModel ? (car.model || '').toLowerCase().includes(searchModel.toLowerCase()) : true
+    const matchesModel = searchModel ? (car.model || '').trim().toLowerCase() === searchModel.toLowerCase() : true
     const matchesFavorite = showFavorites ? favoriteIds.includes(String(car.id)) : true
     
     const carPrice = Number(car.price)
@@ -1081,11 +1108,16 @@ export default function Sakumlapa() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const setMakeAndHistory = (make: string) => {
+  const setMakeAndHistory = (make: string, model = '') => {
     setSearchMake(make)
     setCurrentPage(1)
     const nextAddress = new URL(window.location.href)
     nextAddress.searchParams.delete('page')
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      setSearchModel(model)
+      if (model) nextAddress.searchParams.set('model', model)
+      else nextAddress.searchParams.delete('model')
+    }
     if (make) {
       nextAddress.searchParams.set('make', make)
     } else {
@@ -1095,7 +1127,9 @@ export default function Sakumlapa() {
   }
 
   const handleMakeSelect = (make: string) => {
-    const nextMake = searchMake.toLowerCase() === make.toLowerCase() ? '' : make
+    const nextMake = window.matchMedia('(min-width: 768px)').matches
+      ? make
+      : searchMake.toLowerCase() === make.toLowerCase() ? '' : make
     setMakeAndHistory(nextMake)
     setMobileMakesOpen(false)
 
@@ -1273,6 +1307,12 @@ export default function Sakumlapa() {
                 {makeCounts.map(([make, count]) => {
                   const isSelected = searchMake.toLowerCase() === make.toLowerCase()
                   return (
+                    <DesktopMakeModels key={make} make={t(make)} models={modelsByMake.get(make.toLowerCase()) || []}
+                      onSelect={model => {
+                        setMakeAndHistory(make, model)
+                        setActiveDropdown(null)
+                        window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+                      }}>
                     <button
                       key={make}
                       data-make-selected={isSelected ? 'true' : undefined}
@@ -1297,6 +1337,7 @@ export default function Sakumlapa() {
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(make)}</span>
                       <span style={{ fontSize: '11px', color: '#6b7280', marginLeft: '2px', flexShrink: 0 }}>({count})</span>
                     </button>
+                    </DesktopMakeModels>
                   )
                 })}
               </div>
