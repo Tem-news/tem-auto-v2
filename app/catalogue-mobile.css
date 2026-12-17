@@ -1562,3 +1562,17 @@
     border-color: #38bdf8;
   }
 }
+
+/* Mobile makes panel: keep search above the make list; desktop order stays unchanged. */
+@media (max-width: 767px) {
+  [data-makes-panel='true'] > div:has(> [data-makes-list='true']) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-makes-panel='true'] [data-make-model-search='true'] {
+    order: 1;
+  }
+  [data-makes-panel='true'] [data-makes-list='true'] {
+    order: 2;
+  }
+}
