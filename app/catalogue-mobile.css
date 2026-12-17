@@ -1576,3 +1576,17 @@
     order: 2;
   }
 }
+
+/* Desktop makes panel: search follows the All makes heading, before the make list. */
+@media (min-width: 768px) {
+  [data-makes-panel='true'] > div:has(> [data-makes-list='true']) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-makes-panel='true'] [data-make-model-search='true'] {
+    order: 1;
+  }
+  [data-makes-panel='true'] [data-makes-list='true'] {
+    order: 2;
+  }
+}
